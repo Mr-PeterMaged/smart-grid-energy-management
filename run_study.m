@@ -1,0 +1,8 @@
+function T = run_study(fresh)
+%RUN_STUDY  One year (2014) of running the feeder in eight ways, with forecasts learned from 2013. About 15 min.
+p = grid_params(); d = load_feeder(p); f = 'data/raw/models.mat'; if exist(f,'file')&&~(nargin&&fresh), load(f,'M'); else, M = study_forecast(); if exist('data/raw','dir'), save(f,'M'); end, end, i = find(d.year==2014); i = i(1:end-24); q = p; q.flex = 0; b = p; b.E = 1; b.P = 1e-3;
+C = {'Solar only','none',p,[];'Battery follows the tariff','rule',p,[];'Planning, last week as forecast','plan',p,M{1};'Planning, linear forecast','plan',p,M{2};'Planning, boosted trees','plan',p,M{3};'Planning, perfect forecast','plan',p,'perfect';'Boosted trees, battery only','plan',q,M{3};'Boosted trees, flexible load only','plan',b,M{3}}; T = zeros(size(C,1),8);
+fprintf('%-34s %9s %8s %8s %9s %9s %8s %7s\n','2014','cost kEUR','saving','peak kW','over MWh','hours','solar %','shifted'); for k = 1:size(C,1), r = run_grid(d,i,C{k,2},C{k,3},C{k,4}); T(k,:) = [r.cost/1e3 0 r.max r.over/1e3 r.hours r.self sum(r.log(:,7))/1e3 r.energy/1e3]; T(k,2) = T(1,1)-T(k,1); fprintf('%-34s %9.0f %8.0f %8.0f %9.1f %9.0f %8.1f %7.0f\n',C{k,1},T(k,1:7)); if k==1, r0 = r; elseif k==5, r5 = r; end, end
+[v0,l0] = feeder_voltage(r0.log(:,1),r0.log(:,2),zeros(size(i))); [v5,l5] = feeder_voltage(r5.log(:,1)-r5.log(:,7)+r5.log(:,8),r5.log(:,2),r5.log(:,5)); fprintf('Voltage at the far end: %.3f-%.3f of nominal without control, %.3f-%.3f with planning; line losses %.0f and %.0f MWh\n',min(v0),max(v0),min(v5),max(v5),sum(l0)/1e3,sum(l5)/1e3);
+plot_days(d,i,r0,r5,p); save('results/study.mat','T');
+end
